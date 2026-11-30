@@ -1,3 +1,27 @@
+## About This Project
+
+This project is a fork of [Servant-Software-LLC/SqlBuildingBlocks](https://github.com/Servant-Software-LLC/SqlBuildingBlocks).
+
+The original project's source code, copyright notices,
+and MIT License have been retained.
+
+This fork introduces additional features, improvements,
+and modifications developed independently.
+
+All original work remains subject to its original
+license and copyright notices.
+
+The additional modifications are provided under the
+MIT License unless otherwise specified.
+
+This project is not affiliated with, endorsed by,
+or officially maintained by the original authors.
+
+
+Following changes done(could be done better and not checked if all previous features working):
+Changed function provider interface to be aware of dataset context for calling functions on columns, single level function value resolution only checked
+
+All original README text left as is below
 # SqlBuildingBlocks
 [![Build](https://github.com/Servant-Software-LLC/SqlBuildingBlocks/actions/workflows/main.yml/badge.svg)](https://github.com/Servant-Software-LLC/SqlBuildingBlocks/actions/workflows/main.yml)
 
