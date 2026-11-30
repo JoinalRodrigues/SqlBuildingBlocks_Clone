@@ -1,4 +1,5 @@
-﻿using SqlBuildingBlocks.Interfaces;
+﻿using System.Collections.Generic;
+using SqlBuildingBlocks.Interfaces;
 using SqlBuildingBlocks.LogicalEntities;
 using SqlBuildingBlocks.LogicalEntities.BaseClasses;
 using static SqlBuildingBlocks.Utils.TableFinder;
@@ -108,8 +109,10 @@ class SelectReferenceResolver
                         functionColumn.Function.ValueType = functionProvider.GetDataType(functionColumn.Function);
                         functionColumn.Function.CalculateValue = functionProvider.GetDataValue(functionColumn.Function);
                     }
+                    //Determine if the table reference can be figured out without having to ask the caller for a list of columns
+                    //for each table in the FROM/JOIN tables.
+                    DetermineSqlFunctionColumnReferenceRecursive(tablesInSelect, columnNameToTables, functionColumn?.Function);
                     break;
-
                 case SqlAggregate aggregate:
                     //NOTE:  No resolution is yet determined for columns that are arguments of an aggregate.
                     break;
@@ -189,7 +192,79 @@ class SelectReferenceResolver
 
     }
 
-    private void DetermineColumnReferencesOnJoinCondition(TableFinder columnNameToTables, IList<SqlTable> visibleTables)
+    private void DetermineSqlFunctionColumnReferenceRecursive(IList<SqlTable> tablesInSelect, TableFinder columnNameToTables, SqlFunction sqlFunction)
+    {
+        foreach (var sqlExpression in sqlFunction.Arguments)
+        {
+            if (sqlExpression.Kind == SqlExpressionKind.Column && sqlExpression?.Column != null)
+            {
+                var sqlColumnRef = sqlExpression.Column;
+                foreach (SqlTable table in tablesInSelect)
+                {
+                    if ((tablesInSelect.Count == 1 && string.IsNullOrEmpty(sqlColumnRef?.TableName)) || ColumnReferencesTable(sqlColumnRef, table))
+                    {
+                        var columnsInSchema = SelectDefinitionColumns.GetColumns(table, tableSchemaProvider);
+                        if (columnsInSchema == null)
+                        {
+                            sqlSelectDefinition.InvalidReferenceReason = $"The {tableSchemaProvider.GetType()}(an {nameof(ITableSchemaProvider)}) instance returned null when calling the {nameof(tableSchemaProvider.GetColumns)} method for the table {table}";
+                            return;
+                        }
+
+                        var columnInSchema = columnsInSchema.FirstOrDefault(col => string.Equals(col.ColumnName, sqlColumnRef?.ColumnName));
+                        if (columnInSchema == null)
+                        {
+                            sqlSelectDefinition.InvalidReferenceReason = $"The column {sqlColumnRef} in the SELECT statement either directly or indirectly references the table {table}, but the schema of this table does not contain this column.";
+                            return;
+                        }
+                        var constructedSqlColumn = new SqlColumn(table.DatabaseName, table.TableName, sqlColumnRef?.ColumnName);                        
+                        constructedSqlColumn.ColumnType = columnInSchema.DataType;
+                        constructedSqlColumn.TableRef = table;
+
+                        sqlColumnRef.Column = constructedSqlColumn;
+                        break;
+                    }
+                }
+                var column = (SqlColumn)sqlColumnRef?.Column;
+                if (column?.TableName is not null)
+                    break;
+
+                if (!string.IsNullOrEmpty(column?.TableName))
+                {
+                    sqlSelectDefinition.InvalidReferenceReason = $"The column {column} in the SELECT statement does not reference a table in the FROM/JOIN statements.";
+                    return;
+                }
+
+                //The column doesn't specify a table name or alias, so we need to check if there are any tables that claim a column of this name.
+                var possibleTables = columnNameToTables.GetPossibleTables(sqlColumnRef?.ColumnName);
+
+                switch (possibleTables.Count)
+                {
+                    case 0:
+                        sqlSelectDefinition.InvalidReferenceReason = $"The column {sqlColumnRef?.ColumnName} in the SELECT statement does not directly refer to a table and no tables claim a column of this name in their schema.";
+                        return;
+                    case 1:
+                        
+                        var constructedSqlColumn = new SqlColumn(possibleTables[0].Table.DatabaseName, possibleTables[0].Table.TableName, sqlColumnRef?.ColumnName);
+                        constructedSqlColumn.TableRef = possibleTables[0].Table;
+                        constructedSqlColumn.ColumnType = possibleTables[0].ColumnType;
+                        sqlColumnRef.Column = constructedSqlColumn;
+                        break;
+                    default:
+                        var possibleTableNames = string.Join(", ", possibleTables.Select(table => table.Table.TableName));
+                        sqlSelectDefinition.InvalidReferenceReason = $"The column {sqlColumnRef?.ColumnName} in the SELECT statement does not directly refer to a table, but multiple tables claim a column of this name in their schema.  The column is ambiguous as a result.";
+                        return;
+                }
+
+            }
+
+            if (sqlExpression?.Kind == SqlExpressionKind.Function && sqlExpression.Function != null)
+            {
+                DetermineSqlFunctionColumnReferenceRecursive(tablesInSelect, columnNameToTables, sqlExpression?.Function);
+            }
+        }
+    }
+
+private void DetermineColumnReferencesOnJoinCondition(TableFinder columnNameToTables, IList<SqlTable> visibleTables)
     {
         if (sqlSelectDefinition.Joins == null || sqlSelectDefinition.Joins.Count == 0)
             return;

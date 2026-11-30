@@ -1,10 +1,11 @@
-﻿using SqlBuildingBlocks.LogicalEntities;
+﻿using SqlBuildingBlocks.Interfaces;
+using SqlBuildingBlocks.LogicalEntities;
 using SqlBuildingBlocks.POCOs;
 using System.Data;
 
 namespace SqlBuildingBlocks.QueryProcessing;
 
-internal class ProcessingState
+internal class ProcessingState : IDatasetEvaluationContext
 {
 
     /// <summary>

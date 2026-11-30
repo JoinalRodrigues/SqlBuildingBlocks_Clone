@@ -2,7 +2,7 @@
 
   <PropertyGroup>
     <!-- Update this (and global.json) to upgrade the .NET version across all projects -->
-    <NetTFM>net10.0</NetTFM>
+    <NetTFM>net9.0</NetTFM>
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
     <RepositoryType>git</RepositoryType>
     <PublishRepositoryUrl>true</PublishRepositoryUrl>

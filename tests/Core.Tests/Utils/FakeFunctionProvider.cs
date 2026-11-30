@@ -5,6 +5,8 @@ namespace SqlBuildingBlocks.Core.Tests.Utils;
 
 internal class FakeFunctionProvider : IFunctionProvider
 {
+    public IDatasetEvaluationContext DatasetEvaluationContext { get => throw new NotImplementedException(); set => throw new NotImplementedException(); }
+
     public Type GetDataType(SqlFunction sqlFunction) => 
         sqlFunction.FunctionName == "LAST_INSERT_ID" ? typeof(decimal) : typeof(int);
 

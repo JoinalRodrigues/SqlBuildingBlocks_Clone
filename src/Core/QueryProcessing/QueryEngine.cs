@@ -13,39 +13,48 @@ public class QueryEngine : IQueryEngine
 {
     private readonly ITableDataProvider tableDataProvider;
     private readonly SqlSelectDefinition sqlSelectDefinition;
+    private readonly IFunctionProvider? functionProvider;
     private readonly bool dataRowType = false;
     private readonly QueryEngineOptions options;
     private readonly Lazy<DataTable> emptyDataTable = new Lazy<DataTable>(() => new DataTable());
 
     public QueryEngine(IAllTableDataProvider tableDataProvider, SqlSelectDefinition sqlSelectDefinition)
-        : this(tableDataProvider, sqlSelectDefinition, options: null)
+    : this(tableDataProvider, sqlSelectDefinition, null, true, null)
     {
     }
 
-    public QueryEngine(IAllTableDataProvider tableDataProvider, SqlSelectDefinition sqlSelectDefinition, QueryEngineOptions? options)
+    public QueryEngine(IAllTableDataProvider tableDataProvider, SqlSelectDefinition sqlSelectDefinition, IFunctionProvider? functionProvider)
+        : this(tableDataProvider, sqlSelectDefinition, functionProvider, true, null)
+    {
+    }
+
+    public QueryEngine(IAllTableDataProvider tableDataProvider, SqlSelectDefinition sqlSelectDefinition, IFunctionProvider? functionProvider,  QueryEngineOptions? options)
     {
         this.tableDataProvider = tableDataProvider ?? throw new ArgumentNullException(nameof(tableDataProvider));
         this.sqlSelectDefinition = sqlSelectDefinition ?? throw new ArgumentNullException(nameof(sqlSelectDefinition));
+        this.functionProvider = functionProvider;
         this.options = options ?? new QueryEngineOptions();
     }
 
-    public QueryEngine(IEnumerable<DataSet> dataSets, SqlSelectDefinition sqlSelectDefinition)
-        : this(dataSets, sqlSelectDefinition, options: null)
+    public QueryEngine(IEnumerable<DataSet> dataSets, SqlSelectDefinition sqlSelectDefinition, IFunctionProvider? functionProvider)
+        : this(dataSets, sqlSelectDefinition, functionProvider, options: null)
     {
     }
 
-    public QueryEngine(IEnumerable<DataSet> dataSets, SqlSelectDefinition sqlSelectDefinition, QueryEngineOptions? options)
+    public QueryEngine(IEnumerable<DataSet> dataSets, SqlSelectDefinition sqlSelectDefinition, IFunctionProvider? functionProvider, QueryEngineOptions? options)
     {
         tableDataProvider = new TableDataProviderAdaptor(dataSets);
         this.sqlSelectDefinition = sqlSelectDefinition ?? throw new ArgumentNullException(nameof(sqlSelectDefinition));
+        this.functionProvider = functionProvider;
         dataRowType = true;
         this.options = options ?? new QueryEngineOptions();
     }
 
-    private QueryEngine(ITableDataProvider tableDataProvider, SqlSelectDefinition sqlSelectDefinition, bool dataRowType, QueryEngineOptions options)
+    private QueryEngine(ITableDataProvider tableDataProvider, SqlSelectDefinition sqlSelectDefinition, IFunctionProvider? functionProvider, bool dataRowType, QueryEngineOptions options)
     {
         this.tableDataProvider = tableDataProvider;
         this.sqlSelectDefinition = sqlSelectDefinition;
+        this.functionProvider = functionProvider;
         this.dataRowType = dataRowType;
         this.options = options;
     }
@@ -91,6 +100,10 @@ public class QueryEngine : IQueryEngine
             return ExecuteWithCtes();
 
         ProcessingState processingState = new();
+        if (this.functionProvider != null && this.functionProvider?.DatasetEvaluationContext == null)
+        {
+            this.functionProvider.DatasetEvaluationContext = processingState;
+        }
         DetermineColumns(processingState);
 
         var fromDataRows = GetQueryableRowsInFromTable(processingState);
@@ -791,7 +804,7 @@ public class QueryEngine : IQueryEngine
     /// </summary>
     private IEnumerable<DataRow> MaterializeDerivedTable(SqlDerivedTable derivedTable, ProcessingState processingState)
     {
-        var innerEngine = new QueryEngine(tableDataProvider, derivedTable.SelectDefinition, dataRowType, options);
+        var innerEngine = new QueryEngine(tableDataProvider, derivedTable.SelectDefinition, this.functionProvider, dataRowType, options);
         var innerResult = innerEngine.Query().ToDataTable();
 
         if (!processingState.TablesProjections.TryGetValue(derivedTable, out var tableWithColumnsToProjectOnto))
@@ -840,7 +853,7 @@ public class QueryEngine : IQueryEngine
             }
             else
             {
-                var innerEngine = new QueryEngine(tableDataProvider, joinDerivedTable.SelectDefinition, dataRowType, options);
+                var innerEngine = new QueryEngine(tableDataProvider, joinDerivedTable.SelectDefinition, this.functionProvider, dataRowType, options);
                 var innerResult = innerEngine.Query().ToDataTable();
                 joinTableQueryable = innerResult.Rows.Cast<DataRow>().AsQueryable();
             }
@@ -906,7 +919,7 @@ public class QueryEngine : IQueryEngine
         IQueryable joinTableQueryable;
         if (join.Table is SqlDerivedTable allRowsDerivedTable)
         {
-            var innerEngine = new QueryEngine(tableDataProvider, allRowsDerivedTable.SelectDefinition, dataRowType, options);
+            var innerEngine = new QueryEngine(tableDataProvider, allRowsDerivedTable.SelectDefinition, this.functionProvider, dataRowType, options);
             var innerResult = innerEngine.Query().ToDataTable();
             joinTableQueryable = innerResult.Rows.Cast<DataRow>().AsQueryable();
         }
@@ -2291,7 +2304,7 @@ public class QueryEngine : IQueryEngine
         var mainSelect = CloneSelectDefinitionWithoutCtes(sqlSelectDefinition);
 
         // Run the main query using the CTE-aware provider.
-        var mainEngine = new QueryEngine(cteProvider, mainSelect, dataRowType, options);
+        var mainEngine = new QueryEngine(cteProvider, mainSelect, this.functionProvider, dataRowType, options);
         return mainEngine.QueryInternal();
     }
 
@@ -2305,7 +2318,7 @@ public class QueryEngine : IQueryEngine
         if (cte.IsRecursive)
             return ExecuteRecursiveCte(cte, cteProvider);
 
-        var cteEngine = new QueryEngine(cteProvider, cte.SelectDefinition, dataRowType, options);
+        var cteEngine = new QueryEngine(cteProvider, cte.SelectDefinition, this.functionProvider, dataRowType, options);
         var cteVirtualTable = cteEngine.Query();
         return cteVirtualTable.ToDataTable();
     }
@@ -2346,7 +2359,7 @@ public class QueryEngine : IQueryEngine
         // The anchor is the CTE body excluding its set-operation tail. We clone it so
         // execution of the anchor doesn't re-enter set-operation processing.
         var anchorOnly = CloneSelectDefinitionForAnchor(body);
-        var anchorEngine = new QueryEngine(cteProvider, anchorOnly, dataRowType, options);
+        var anchorEngine = new QueryEngine(cteProvider, anchorOnly, this.functionProvider, dataRowType, options);
         var anchorTable = anchorEngine.Query().ToDataTable();
 
         // Cumulative result — what the outer SELECT sees for `cte`.
@@ -2378,7 +2391,7 @@ public class QueryEngine : IQueryEngine
             // CteTableDataProvider.AddCteResult overwrites the entry by name.
             cteProvider.AddCteResult(cte.Name, workingSet);
 
-            var recursiveEngine = new QueryEngine(cteProvider, recursiveTerm, dataRowType, options);
+            var recursiveEngine = new QueryEngine(cteProvider, recursiveTerm, this.functionProvider, dataRowType, options);
             var nextTable = recursiveEngine.Query().ToDataTable();
 
             if (nextTable.Rows.Count == 0)
@@ -2533,7 +2546,7 @@ public class QueryEngine : IQueryEngine
 
     private IEnumerable<DataRow> ExecuteSubSelect(SqlSelectDefinition subSelect, VirtualDataTable outputSchema)
     {
-        var subEngine = new QueryEngine(tableDataProvider, subSelect, dataRowType, options);
+        var subEngine = new QueryEngine(tableDataProvider, subSelect, this.functionProvider, dataRowType, options);
         var subResult = subEngine.Query();
 
         return MapRowsToSchema(subResult, outputSchema);

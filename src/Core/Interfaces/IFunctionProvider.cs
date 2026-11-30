@@ -4,6 +4,7 @@ namespace SqlBuildingBlocks.Interfaces;
 
 public interface IFunctionProvider
 {
+    IDatasetEvaluationContext? DatasetEvaluationContext { get; set; }
     Type GetDataType(SqlFunction sqlFunction);
 
     Func<object> GetDataValue(SqlFunction sqlFunction);
