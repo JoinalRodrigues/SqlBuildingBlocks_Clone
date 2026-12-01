@@ -184,7 +184,8 @@ class SelectReferenceResolver
                     }
 
                     break;
-
+                case SqlLiteralValueColumn column:
+                    break;
                 default:
                     throw new Exception($"No case handles a SELECT column of type {selectColumn.GetType().FullName}");
             }

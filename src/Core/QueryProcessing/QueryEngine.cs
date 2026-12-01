@@ -601,7 +601,10 @@ public class QueryEngine : IQueryEngine
                 var sqlColumn = exProps.Column;
 
                 //Copy the column value from fromDataRows to the selectColumns.
-                selectColumns[dataColumn.ColumnName] = dataRow[GetColumnName(sqlColumn.ColumnName)];
+                if (sqlColumn is SqlLiteralValueColumn sqlLiteralValueColumn)
+                    selectColumns[dataColumn.ColumnName] = sqlLiteralValueColumn.Value.Value;
+                else
+                    selectColumns[dataColumn.ColumnName] = dataRow[GetColumnName(sqlColumn.ColumnName)];
             }
 
             yield return selectColumns;
@@ -1250,7 +1253,10 @@ public class QueryEngine : IQueryEngine
             case SqlAllColumns allColumns:
                 AddAllColumns(processingState, allColumns);
                 break;
-
+            case SqlLiteralValueColumn sqlLiteralValueColumn:
+                AddColumn(processingState, sqlLiteralValueColumn?.ColumnAlias, sqlLiteralValueColumn.ColumnAlias, sqlLiteralValueColumn.Value.Value.GetType(),
+                           false, sqlLiteralValueColumn, null, false);
+                break;
             default:
                 var aggregate = iColumn as SqlAggregate;
 

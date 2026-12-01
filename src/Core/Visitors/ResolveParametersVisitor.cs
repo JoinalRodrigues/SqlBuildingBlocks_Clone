@@ -1,6 +1,7 @@
-﻿using SqlBuildingBlocks.Interfaces;
-using SqlBuildingBlocks.LogicalEntities;
+﻿using System.Collections.Generic;
 using System.Data.Common;
+using SqlBuildingBlocks.Interfaces;
+using SqlBuildingBlocks.LogicalEntities;
 
 namespace SqlBuildingBlocks.Visitors;
 
@@ -67,7 +68,7 @@ public class ResolveParametersVisitor : ISqlExpressionVisitor, ISqlValueVisitor
         namedParameters = resolveParametersVisitor.namedParameters;
         positionalParameterValues = resolveParametersVisitor.positionalParameterValues;
     }
-        
+
     public void Visit(SqlBinaryExpression binExpr) { }
 
     public void Visit(SqlBetweenExpression betweenExpr) { }
@@ -77,7 +78,7 @@ public class ResolveParametersVisitor : ISqlExpressionVisitor, ISqlValueVisitor
     public void Visit(SqlExistsExpression existsExpr) { }
 
     public void Visit(SqlScalarSubqueryExpression scalarSubqueryExpr) { }
-    
+
     public void Visit(SqlInList inList) { }
 
     public SqlExpression? Visit(SqlColumnRef column) => null;
@@ -91,7 +92,19 @@ public class ResolveParametersVisitor : ISqlExpressionVisitor, ISqlValueVisitor
         return new(literalValue);
     }
 
-    public SqlExpression? Visit(SqlFunction function) => null;
+    public SqlExpression? Visit(SqlFunction function)
+    {
+        var resolvedValues = new List<SqlExpression>(function.Arguments.Count);
+        for(int i = 0; i < function.Arguments.Count; i++)
+        {
+            var argument = function.Arguments[i];
+            if (argument.Kind == SqlExpressionKind.Parameter)
+            {
+                function.Arguments[i] = new SqlExpression( ((ISqlValueVisitor)this).Visit(argument.Parameter));
+            }
+        }
+        return new SqlExpression(function);
+    }
 
     public SqlExpression? Visit(SqlLiteralValue value) => null;
 
