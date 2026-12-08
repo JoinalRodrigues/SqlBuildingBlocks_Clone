@@ -1254,8 +1254,9 @@ public class QueryEngine : IQueryEngine
                 AddAllColumns(processingState, allColumns);
                 break;
             case SqlLiteralValueColumn sqlLiteralValueColumn:
-                AddColumn(processingState, sqlLiteralValueColumn?.ColumnAlias, sqlLiteralValueColumn.ColumnAlias, sqlLiteralValueColumn.Value.Value.GetType(),
-                           false, sqlLiteralValueColumn, null, false);
+                AddOutputColumn(processingState, sqlLiteralValueColumn?.ColumnAlias, sqlLiteralValueColumn?.ColumnAlias, sqlLiteralValueColumn.Value.Value.GetType(), false, sqlLiteralValueColumn, null, () => sqlLiteralValueColumn.Value.Value);
+                //AddColumn(processingState, sqlLiteralValueColumn?.ColumnAlias, sqlLiteralValueColumn.ColumnAlias, sqlLiteralValueColumn.Value.Value.GetType(),
+                //           false, sqlLiteralValueColumn, null, false);
                 break;
             default:
                 var aggregate = iColumn as SqlAggregate;

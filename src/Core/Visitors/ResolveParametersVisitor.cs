@@ -94,13 +94,16 @@ public class ResolveParametersVisitor : ISqlExpressionVisitor, ISqlValueVisitor
 
     public SqlExpression? Visit(SqlFunction function)
     {
-        var resolvedValues = new List<SqlExpression>(function.Arguments.Count);
         for(int i = 0; i < function.Arguments.Count; i++)
         {
             var argument = function.Arguments[i];
-            if (argument.Kind == SqlExpressionKind.Parameter)
+            if (argument.Parameter != null)
             {
                 function.Arguments[i] = new SqlExpression( ((ISqlValueVisitor)this).Visit(argument.Parameter));
+            }
+            if (argument.Function != null)
+            {
+                function.Arguments[i] = ((ISqlExpressionVisitor)this).Visit(argument.Function);
             }
         }
         return new SqlExpression(function);
@@ -148,7 +151,11 @@ public class ResolveParametersVisitor : ISqlExpressionVisitor, ISqlValueVisitor
         }
     }
 
-    SqlLiteralValue? ISqlValueVisitor.Visit(SqlFunction function) => null;
+    SqlLiteralValue? ISqlValueVisitor.Visit(SqlFunction function)
+    {
+        var exprVal = this.Visit(function);
+        return null;
+    }
 
     SqlLiteralValue? ISqlValueVisitor.Visit(SqlLiteralValue value) => null;
 
