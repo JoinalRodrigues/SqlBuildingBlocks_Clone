@@ -17,6 +17,7 @@ public class Expr : NonTerminal
     private const string castExprTermName = "castExpr";
     private const string existsExprTermName = "existsExpr";
     private const string scalarSubqueryExprTermName = "scalarSubqueryExpr";
+    private const string unExprTermName = "unExpr";
 
     private DataType? dataType;
 
@@ -254,6 +255,12 @@ public class Expr : NonTerminal
             return new(CreateScalarSubqueryExpression(expression));
         }
 
+        //Is this node a unary expression?
+        if (nodeTermName == unExprTermName)
+        {
+            return new(CreateUnaryExpression(expression));
+        }
+
 
         //Is this node a column reference?
         if (nodeTermName == Id.TermName)
@@ -323,6 +330,24 @@ public class Expr : NonTerminal
         var right = Create(binExpr.ChildNodes[2]);
 
         return new(left, CreateOperator(operatorSymbol), right);
+    }
+
+    protected internal SqlUnaryExpression CreateUnaryExpression(ParseTreeNode unExpr)
+    {
+        if (unExpr.Term.Name != unExprTermName)
+        {
+            var thisMethod = MethodBase.GetCurrentMethod() as MethodInfo;
+            throw new ArgumentException($"Cannot create building block of type {thisMethod!.ReturnType}.  The TermName for node is {unExpr.Term.Name} which does not match {unExprTermName}", nameof(unExpr));
+        }
+        //needs improvment
+        //if(unExpr.ChildNodes[0].Term.Name)
+        //var left = Create(unExpr.ChildNodes[0]);
+        // binOp may contain multiple tokens (e.g. NOT + LIKE, NOT + IN), so combine them all.
+        //var operatorSymbol = string.Join(" ", unExpr.ChildNodes[0].ChildNodes.Select(c => c.Token.Text.ToUpper()));
+        var operatorSymbol = unExpr.ChildNodes[0].Token.Text.ToUpper();
+        var right = Create(unExpr.ChildNodes[1]);
+
+        return new(null, CreateUnaryOperator(operatorSymbol), right);
     }
 
     protected internal SqlBetweenExpression CreateBetweenExpression(ParseTreeNode betweenExprNode)
@@ -487,6 +512,26 @@ public class Expr : NonTerminal
             SqlBinaryOperator.IsNull => "IS NULL",
             SqlBinaryOperator.IsNotNull => "IS NOT NULL",
             _ => throw new ArgumentException($"Invalid binary operator {binaryOperator}", nameof(binaryOperator))
+        };
+
+    internal static SqlUnaryOperator CreateUnaryOperator(string sUnaryOperator) =>
+    sUnaryOperator.ToUpper() switch
+    {
+        "+" => SqlUnaryOperator.Plus,
+        "-" => SqlUnaryOperator.Minus,
+        "NOT" => SqlUnaryOperator.Not,
+        "~" => SqlUnaryOperator.Bitwise_Not,
+        _ => throw new ArgumentException($"Invalid unary operator {sUnaryOperator}", nameof(sUnaryOperator))
+    };
+
+    internal static string CreateUnaryOperator(SqlUnaryOperator unaryOperator) =>
+        unaryOperator switch
+        {
+            SqlUnaryOperator.Plus => "+",
+            SqlUnaryOperator.Minus => "-",
+            SqlUnaryOperator.Not => "NOT",
+            SqlUnaryOperator.Bitwise_Not => "~",
+            _ => throw new ArgumentException($"Invalid binary operator {unaryOperator}", nameof(unaryOperator))
         };
 
 

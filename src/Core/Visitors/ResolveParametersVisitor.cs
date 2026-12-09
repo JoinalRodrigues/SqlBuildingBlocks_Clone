@@ -120,6 +120,8 @@ public class ResolveParametersVisitor : ISqlExpressionVisitor, ISqlValueVisitor
     public void Visit(SqlJsonExpression jsonExpr) { }
 
 
+    public void Visit(SqlUnaryExpression unaryExpr) { }
+
     public SqlLimitValue? Visit(SqlLimitValue limit)
     {
         if (limit.Parameter != null)

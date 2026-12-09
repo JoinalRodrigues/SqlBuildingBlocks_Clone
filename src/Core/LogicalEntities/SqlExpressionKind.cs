@@ -28,4 +28,5 @@ public enum SqlExpressionKind
     ArrayConstructor,
     ArraySubscript,
     JsonExpr,
+    UnaryExpr,
 }

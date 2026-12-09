@@ -106,6 +106,13 @@ public class SqlExpression
         AssertInvariant();
     }
 
+    public SqlExpression(SqlUnaryExpression unaryExpr)
+    {
+        UnaryExpr = unaryExpr;
+        Kind = SqlExpressionKind.UnaryExpr;
+        AssertInvariant();
+    }
+
     /// <summary>
     /// Identifies which arm of this discriminated union is populated. Set once at construction time
     /// (and re-set inside <c>AssumeExpressionLikeness</c>); always agrees with the single non-null arm.
@@ -131,6 +138,7 @@ public class SqlExpression
     public SqlArrayConstructor? ArrayConstructor { get; private set; }
     public SqlArraySubscript? ArraySubscript { get; private set; }
     public SqlJsonExpression? JsonExpr { get; private set; }
+    public SqlUnaryExpression? UnaryExpr { get; private set; }
 
     public Type Type
     {
@@ -232,6 +240,12 @@ public class SqlExpression
             return;
         }
 
+        if (UnaryExpr != null)
+        {
+            UnaryExpr.Accept(visitor);
+            return;
+        }
+
 
     }
 
@@ -285,6 +299,9 @@ public class SqlExpression
 
             case SqlExpressionKind.ScalarSubqueryExpr:
                 throw new NotSupportedException("Scalar subqueries are not supported by LINQ expression generation.");
+
+            case SqlExpressionKind.UnaryExpr:
+                return UnaryExpr!.GetExpression(substituteValues, tableDataRow, param, substituteValuesParam);
 
             case SqlExpressionKind.Column:
                 return GetColumnExpression(substituteValues, tableDataRow, param, companionOfBinExpr, substituteValuesParam);
@@ -591,6 +608,7 @@ public class SqlExpression
         ArrayConstructor = null;
         ArraySubscript = null;
         JsonExpr = null;
+        UnaryExpr = null;
 
         // Copy the single populated arm AND mirror Kind from the source expression so the invariant
         // holds at exit. The source has already been validated by its own constructor (or a prior
@@ -665,6 +683,11 @@ public class SqlExpression
             JsonExpr = expression.JsonExpr;
             Kind = SqlExpressionKind.JsonExpr;
         }
+        else if (expression.UnaryExpr != null)
+        {
+            UnaryExpr = expression.UnaryExpr;
+            Kind = SqlExpressionKind.UnaryExpr;
+        }
         else
         {
             throw new InvalidOperationException(
@@ -699,6 +722,7 @@ public class SqlExpression
         if (ArrayConstructor != null) populated.Add(SqlExpressionKind.ArrayConstructor);
         if (ArraySubscript != null) populated.Add(SqlExpressionKind.ArraySubscript);
         if (JsonExpr != null) populated.Add(SqlExpressionKind.JsonExpr);
+        if (UnaryExpr != null) populated.Add(SqlExpressionKind.UnaryExpr);
 
         if (populated.Count == 0)
         {
@@ -735,6 +759,7 @@ public class SqlExpression
         if (Parameter != null) return Parameter.ToExpressionString();
         if (Function != null) return Function.ToExpressionString();
         if (Value != null) return Value.ToExpressionString();
+        if (UnaryExpr != null) return UnaryExpr.ToExpressionString();
 
         throw new Exception($"Expression doesn't have value.");
     }
@@ -755,6 +780,7 @@ public class SqlExpression
         if (Parameter != null) return Parameter.ToString();
         if (Function != null) return Function.ToString();
         if (Value != null) return Value.ToString();
+        if (UnaryExpr != null) return UnaryExpr.ToString();
 
         return "SQL definition type not set";
     }

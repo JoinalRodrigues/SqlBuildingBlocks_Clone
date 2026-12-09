@@ -66,4 +66,6 @@ public class FunctionsEncounteredVisitor : ISqlExpressionVisitor
     public void Visit(SqlArraySubscript arraySubscript) { }
 
     public void Visit(SqlJsonExpression jsonExpr) { }
+
+    public void Visit(SqlUnaryExpression unaryExpr) { }
 }

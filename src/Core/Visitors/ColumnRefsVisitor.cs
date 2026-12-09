@@ -37,6 +37,8 @@ class ColumnRefsVisitor : ISqlExpressionVisitor
     
     public void Visit(SqlInList inList) { }
 
+    public void Visit(SqlUnaryExpression unaryExpr) { }
+
     public SqlExpression? Visit(SqlColumnRef column)
     {
         var columnOfOperand = (SqlColumn)column.Column!;
@@ -61,4 +63,6 @@ class ColumnRefsVisitor : ISqlExpressionVisitor
     public void Visit(SqlArraySubscript arraySubscript) { }
 
     public void Visit(SqlJsonExpression jsonExpr) { }
+
+    
 }

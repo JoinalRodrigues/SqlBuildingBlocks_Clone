@@ -22,6 +22,7 @@ public abstract class ResolveFunctionsVisitorBase : ISqlExpressionVisitor, ISqlV
     public virtual void Visit(SqlExistsExpression existsExpr) { }
     public virtual void Visit(SqlScalarSubqueryExpression scalarSubqueryExpr) { }
     public virtual void Visit(SqlInList inList) { }
+    public virtual void Visit(SqlUnaryExpression unaryExpr) { }
     public virtual SqlExpression? Visit(SqlColumnRef column) => null;
     public virtual SqlExpression? Visit(SqlParameter parameter) => null;
     public SqlExpression? Visit(SqlFunction sqlFunction) => VisitReturnExpression(sqlFunction);
@@ -48,4 +49,5 @@ public abstract class ResolveFunctionsVisitorBase : ISqlExpressionVisitor, ISqlV
 
     protected abstract SqlLiteralValue? VisitReturnValue(SqlFunction sqlFunction);
 
+    
 }

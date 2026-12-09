@@ -101,6 +101,27 @@ internal static class CompiledPredicateCache
         return (Func<TDataRow, Dictionary<SqlTable, DataRow>?, bool>)compiled;
     }
 
+    public static Func<TDataRow, Dictionary<SqlTable, DataRow>?, bool> GetOrAdd<TDataRow>(
+    SqlUnaryExpression unaryExpression,
+    SqlTable tableDataRow,
+    Func<Func<TDataRow, Dictionary<SqlTable, DataRow>?, bool>> builder)
+    {
+        if (unaryExpression is null) throw new ArgumentNullException(nameof(unaryExpression));
+        if (tableDataRow is null) throw new ArgumentNullException(nameof(tableDataRow));
+        if (builder is null) throw new ArgumentNullException(nameof(builder));
+
+        var fingerprint = ComputeStructuralFingerprint(unaryExpression);
+        var hash = (fingerprint, typeof(TDataRow), SqlTableOccurrenceComparer.Instance.GetHashCode(tableDataRow)).GetHashCode();
+        var key = new Key(hash, fingerprint, typeof(TDataRow), tableDataRow);
+
+        // ConcurrentDictionary.GetOrAdd is not strictly atomic — under contention the value
+        // factory may run more than once. That is acceptable here because the result is
+        // structurally identical regardless of which thread compiled it; only the wasted compile
+        // is the cost. The dictionary still ends up with a single committed entry.
+        var compiled = _cache.GetOrAdd(key, _ => builder());
+        return (Func<TDataRow, Dictionary<SqlTable, DataRow>?, bool>)compiled;
+    }
+
     /// <summary>
     /// Test-only hook: clears the cache so first-call compile cost can be re-observed.
     /// </summary>
@@ -139,6 +160,15 @@ internal static class CompiledPredicateCache
         return sb.ToString();
     }
 
+    internal static string ComputeStructuralFingerprint(SqlUnaryExpression unary)
+    {
+        if (unary is null) throw new ArgumentNullException(nameof(unary));
+
+        var sb = new System.Text.StringBuilder();
+        AppendUnary(sb, unary);
+        return sb.ToString();
+    }
+
     private static void AppendBinary(System.Text.StringBuilder sb, SqlBinaryExpression binary)
     {
         sb.Append('(');
@@ -149,6 +179,24 @@ internal static class CompiledPredicateCache
         {
             sb.Append(' ');
             AppendExpression(sb, binary.Right);
+        }
+        sb.Append(')');
+    }
+
+    private static void AppendUnary(System.Text.StringBuilder sb, SqlUnaryExpression unary)
+    {
+        sb.Append('(');
+        sb.Append((int)unary.Operator);
+        sb.Append(' ');
+        if (unary.Left != null)
+        {
+            sb.Append(' ');
+            AppendExpression(sb, unary.Left);
+        }
+        if (unary.Right != null)
+        {
+            sb.Append(' ');
+            AppendExpression(sb, unary.Right);
         }
         sb.Append(')');
     }
@@ -206,6 +254,9 @@ internal static class CompiledPredicateCache
 
             case SqlExpressionKind.BinExpr:
                 AppendBinary(sb, expression.BinExpr!);
+                break;
+            case SqlExpressionKind.UnaryExpr:
+                AppendUnary(sb, expression.UnaryExpr!);
                 break;
 
             // Other arms — these are blocked by SqlBinaryExpression.IsCacheableShape() so a

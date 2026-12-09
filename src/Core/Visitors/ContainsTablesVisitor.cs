@@ -29,6 +29,7 @@ class ContainsTablesVisitor : ISqlExpressionVisitor
     public void Visit(SqlScalarSubqueryExpression scalarSubqueryExpr) { }
 
     public void Visit(SqlInList inList) { }
+    public void Visit(SqlUnaryExpression unaryExpr) { }
 
     public SqlExpression? Visit(SqlColumnRef column)
     {
@@ -73,4 +74,5 @@ class ContainsTablesVisitor : ISqlExpressionVisitor
     public void Visit(SqlArraySubscript arraySubscript) { }
 
     public void Visit(SqlJsonExpression jsonExpr) { }
+
 }

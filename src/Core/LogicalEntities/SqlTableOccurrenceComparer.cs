@@ -11,7 +11,7 @@ namespace SqlBuildingBlocks.LogicalEntities;
 /// <see cref="SqlTable.TableAlias"/>. The two occurrences of <c>t</c> collapsed to the same key
 /// and the engine produced a Cartesian product instead of the expected self-join semantics.
 ///
-/// We do NOT change <see cref="SqlTable.Equals(SqlTable?)"/> itself — that contract is part of the
+/// We do Not change <see cref="SqlTable.Equals(SqlTable?)"/> itself — that contract is part of the
 /// public API and consumers may rely on the alias-blind semantics for logical-table identity
 /// checks (e.g., "is this column referencing the Customers table?"). Confining the alias-aware
 /// comparison to a comparer keeps the blast radius minimal.

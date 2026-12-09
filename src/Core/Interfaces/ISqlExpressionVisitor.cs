@@ -83,4 +83,9 @@ public interface ISqlExpressionVisitor
     /// Visits the <see cref="SqlJsonExpression"/> in the <see cref="SqlExpression"/> tree.
     /// </summary>
     void Visit(SqlJsonExpression jsonExpr);
+
+    /// <summary>
+    /// Visits the <see cref="SqlUnaryExpression"/> in the <see cref="SqlExpression"/> tree.
+    /// </summary>
+    void Visit(SqlUnaryExpression unaryExpr);
 }
